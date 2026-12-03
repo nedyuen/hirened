@@ -31,16 +31,24 @@ const TARGET_ROLES = {
 // no more year/client-based resolveRole() guessing, since seeding already set these correctly once.
 async function fetchExplorerData() {
   const [{ data: companiesRaw, error: companiesErr }, { data: rolesRaw, error: rolesErr },
-    { data: projectsRaw, error: projectsErr }, { data: evidenceRaw, error: evidenceErr }] = await Promise.all([
+    { data: projectsRaw, error: projectsErr }, achievements, awards, reviews] = await Promise.all([
     supabase.from("companies").select("*").order("sort_order"),
     supabase.from("roles").select("*").order("start_date"),
     supabase.from("projects").select("*").order("sort_order"),
-    supabase.from("evidence").select("*").order("sort_order"),
+    supabase.from("achievements").select("*").order("sort_order"),
+    supabase.from("awards").select("*").order("sort_order"),
+    supabase.from("reviews").select("*").order("sort_order"),
   ]);
   if (companiesErr) throw companiesErr;
   if (rolesErr) throw rolesErr;
   if (projectsErr) throw projectsErr;
-  if (evidenceErr) throw evidenceErr;
+  for (const r of [achievements, awards, reviews]) if (r.error) throw r.error;
+  // Each type lives in its own table; tag rows with `type` so the UI sees one flat evidence list.
+  const evidenceRaw = [
+    ...achievements.data.map((e) => ({ ...e, type: "achievement" })),
+    ...awards.data.map((e) => ({ ...e, type: "award" })),
+    ...reviews.data.map((e) => ({ ...e, type: "review" })),
+  ].sort((a, b) => a.sort_order - b.sort_order);
 
   const companyNameById = new Map(companiesRaw.map((c) => [c.id, c.name]));
   const roleById = new Map(rolesRaw.map((r) => [r.id, r]));

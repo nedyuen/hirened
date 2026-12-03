@@ -170,6 +170,8 @@ alter table evidence enable row level security;
 -- (public-read / owner-write policy pair repeated per table, keyed on owner_id)
 ```
 
+> **Update:** the single `evidence` table described below has since been split into three tables — `achievements` (`bullet`, `metric`), `awards` (`bullet`, `metric`) and `reviews` (`quote`, `source`) — each keeping `level`, `role_id`, `project_id`, `client_name`, `title`, `detail`, `highlighted`, `category_tags`, `sort_order`. The `type` column no longer exists; the Explorer sets it from the source table. The homepage's Awards and Testimonials sections show rows where `highlighted = true`.
+
 ### Schema — as actually live today (post-simplification, see section 7)
 
 `audiences` and `responsibilities` tables dropped entirely. `evidence` lost `related_project_id`, `related_responsibility_ids`, `year`, `is_sample`, `audience_tags`. `projects` gained, then lost, a `year` column (one year per project, not per-evidence) — since replaced by `start_date`/`end_date` (see the note above). `projects.goal` was renamed to `projects.description`, and `projects` gained a `detail` column (nullable, optional longer context — see the note above). `roles` gained a `team` column (structural, nullable — see the `roles.team` vs. `roles.description` note above). Net: **5 tables, not 7.**
@@ -259,7 +261,7 @@ Company then Role then Project then Delivery role then Expertise then Type, alwa
 
 ## 3. Career Profile page (/)
 
-Nav bar carries a fourth element beyond the three page links: a filled "Contact Me" button, top-right, visually distinct from the outlined page-nav chips (reads as the page's primary action, not another nav destination). Currently a plain `mailto:` link — placeholder for an intended future purpose-selector modal ("Request my CV" / "Discuss an opportunity" / "Just want to connect"), each prefilling a different message template. Not built yet.
+Nav bar is identical to the other pages (three page links only). A filled "Contact Me" button was briefly added and then removed for nav consistency; contact lives in the footer (email + LinkedIn). The purpose-selector modal idea ("Request my CV" / "Discuss an opportunity" / "Just want to connect") is unbuilt.
 
 Sections, in order, sourced from the real Notion professional site. Each numbered heading below is a **SectionHeader eyebrow / bold-title pair** — the eyebrow is a short plain label, the bold title is a hook phrased as a question (a deliberate style decision: eyebrow=label, title=question, no numbered prefixes). Hero is the exception — no question treatment, just a plain small label ("Professional Summary") above the headline (headline text: "Senior Strategy and Transformation Lead — driving operational efficiency through AI, Product & Program Delivery." — updated directly by Ned; the earlier "Senior Strategy & Transformation Lead, 13 years inside Capital Markets." wording is retired).
 

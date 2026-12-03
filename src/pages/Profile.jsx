@@ -17,51 +17,6 @@ const SUMMARY = [
   "His track record is built on data-driven advisory, process optimisation, and technical product delivery — combining interdisciplinary skills to produce high-quality outcomes wherever the work sits. He is PRINCE2 and Agile Scrum certified.",
 ];
 
-const REASONS = [
-  { t: "High performing", icon: "medal", d: "Obsessed about crafting work to perfection — delivers outcomes with a wow factor, impressing everyone he works with." },
-  { t: "Multi-disciplinary", icon: "cube", d: "Wears multiple hats, operating at the intersection of Strategy, Data, Operations, Product and Project." },
-  { t: "Highly analytical", icon: "chart", d: "Digests complex information, building clarity to drive analysis and help people make sense of it." },
-  { t: "Highly methodical", icon: "gear", d: "Creates structure to manage chaotic and ambiguous environments." },
-  { t: "Strong process improvement mindset", icon: "refresh", d: "Ideates and critically designs solutions to solve for inefficiencies." },
-  { t: "Tech savvy", icon: "code", d: "Picks up any new concepts quickly, and injects theory into practice." },
-  { t: "Capital Markets fluent", icon: "coin", d: "Deep subject matter expertise having worked in most segments of the trade lifecycle." },
-];
-
-const ROLES = [
-  "Strategy & Operations", "Business Transformation", "Product Manager", "Product Operations", "Program Manager",
-  "AI Transformation Lead", "AI Product Manager", "Technical Program Manager",
-];
-
-const PERSONALITY = [
-  { t: "Genuinely himself — acts and speaks his mind without hiding emotions or managing perception", icon: "spark" },
-  { t: "Kind-hearted, non-confrontational, always willing to help — generally likeable", icon: "people" },
-  { t: "Perfectionist with an eye for craft — treats assignments as pieces of work worth getting right, not just tasks", icon: "target" },
-  { t: "Triggered by inefficiency and randomness — feels obliged to do something about it", icon: "gear" },
-  { t: "Inquisitive and competitive — obsessive about learning and broadening his skill set", icon: "compass" },
-  { t: "Over-thinker and over-preparer — tracks and reflects on everything, highly self-aware", icon: "chart" },
-  { t: "Motivated by winning people over and earning recognition through visible, high-quality output", icon: "medal" },
-];
-
-const WORK_PREFS = [
-  { t: "Provide inputs that contribute directly towards the end outcome or product", icon: "cube" },
-  { t: "Infuse his own creative ideas into the design of a process or system, ideally from scratch", icon: "path" },
-  { t: "Work on a variety of initiatives that require bringing together skills from across disciplines", icon: "code" },
-  { t: "Be kept busy and in on-fire mode — fast-approaching deadlines excite rather than stress him", icon: "refresh" },
-  { t: "Fully own a deliverable, be the central decision maker, and do things his own way", icon: "coin" },
-  { t: "Gain deep knowledge on a topic and act as the subject matter expert", icon: "cap" },
-];
-
-const FUNCTIONAL = [
-  { cat: "Strategy", icon: "compass", items: ["Strategic Planning", "Business Roadmap", "Fintech Integration", "Thought Leadership"] },
-  { cat: "Operations", icon: "gear", items: ["Op Model Design", "Problem Analysis", "Process Modelling", "Workflow Optimisation"] },
-  { cat: "Product", icon: "cube", items: ["Product Ideation", "Requirements Gathering", "Solution Design", "System Delivery"] },
-  { cat: "Data", icon: "chart", items: ["Data Automation", "Data Analytics", "Business Intelligence", "AI & ML Implementation"] },
-  { cat: "Programming", icon: "code", items: ["Rapid Prototyping", "Software Development", "Low Code Tooling", "Process Automation"] },
-  { cat: "Change", icon: "refresh", items: ["Program Governance", "Project Execution", "Executive Communication", "Issue Resolution"] },
-  { cat: "Finance", icon: "coin", items: ["Lifecycle Processes", "Products & Strategies", "Industry Systems", "Financial Regulations"] },
-  { cat: "Management", icon: "people", items: ["Team Ownership", "People Management", "Coaching & Mentoring", "Skills Training"] },
-];
-
 // Hand-maintained, same pattern as Explorer.jsx's TARGET_ROLES — Ned edits this directly to control which
 // proof example surfaces per category. type: 'achievement' pulls a specific bullet (sharp, metric-driven);
 // type: 'project' pulls the project's description instead (general, when a granular metric isn't the point).
@@ -77,32 +32,7 @@ const CAREER_HIGHLIGHTS = {
   Management: [{ type: "achievement", ref: "MBA sponsorship, Senior Leader Apprenticeship" }],
 };
 
-// Hand-picked reviews to surface on the homepage — just the reference (title), not the quote text.
-// Both quote and source are resolved live from Supabase's evidence table (see the fetch effect below),
-// so there's one source of truth instead of a hand-copied local string. Edit which reviews appear by
-// changing this list. Title-matching (not a stable ID) remains a known limitation — see CLAUDE.md.
-const TESTIMONIALS = [
-  { title: "Client feedback" },
-  { title: "Manager feedback" },
-];
 
-const TECHNICAL = ["Python", "SQL", "JavaScript", "HTML", "Excel / VBA", "Alteryx", "Power Automate", "Power Apps", "Tableau", "Claude Code", "Google AI Studio", "NLTK", "Scikit-Learn", "API Integration", "IBM Cloud", "Figma", "JIRA"];
-
-const EDUCATION = [
-  { i: "MBA, Strategic Leadership & Management", s: "University of Exeter — via JP Morgan Senior Leader Apprenticeship (in progress)", icon: "people" },
-  { i: "BSc, Economics & Management", s: "University of Bristol", icon: "chart" },
-  { i: "Oxford Fintech Programme", s: "Saïd Business School, Oxford University", icon: "coin" },
-  { i: "Leading with Advanced Analytics & AI", s: "Kellogg School of Management, Northwestern", icon: "code" },
-];
-
-const QUALIFICATIONS = [
-  { area: "Waterfall PM", cert: "PRINCE2 Foundation & Practitioner" },
-  { area: "Agile PM", cert: "Professional Scrum Master I" },
-  { area: "Business Analysis", cert: "BCS Practitioner Certificate, Systems Development Essentials" },
-  { area: "Data Analytics", cert: "Tableau Desktop Specialist" },
-  { area: "Data Science", cert: "IBM Data Science Professional Certificate" },
-  { area: "Finance", cert: "CISI Level 3 Capital Markets Programme" },
-];
 
 const ICONS = {
   target: "M12 2a10 10 0 100 20 10 10 0 000-20zm0 4a6 6 0 110 12 6 6 0 010-12zm0 4a2 2 0 100 4 2 2 0 000-4z",
@@ -178,20 +108,34 @@ export default function Profile() {
   // to duplicate Explorer's data — one source of truth now, though matching by title/name string
   // (not a stable ID) remains a known limitation, same as before.
   const [highlightText, setHighlightText] = useState({});
-  const [testimonialText, setTestimonialText] = useState({});
+  // Rows with highlighted = true in the `reviews` / `awards` tables — toggle in Supabase to change what shows.
+  const [testimonials, setTestimonials] = useState([]);
+  const [awards, setAwards] = useState([]);
   const [timeline, setTimeline] = useState([]);
+  // Static-ish profile content, editable in Supabase (see scripts/profile-content-tables.sql).
+  const [content, setContent] = useState({ targetRoles: [], reasons: [], about: [], expertise: [], toolkit: [], domain: [], education: [], certs: [] });
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const ordered = (table) => supabase.from(table).select("*").order("sort_order");
+      const [tr, rs, ab, ex, tk, dm, ed, ce] = await Promise.all([
+        ordered("target_roles"), ordered("reasons_to_hire"), ordered("about_items"), ordered("expertise_areas"),
+        ordered("toolkit_items"), ordered("domain_expertise"), ordered("education"), ordered("certifications"),
+      ]);
+      if (!cancelled) setContent({
+        targetRoles: tr.data || [], reasons: rs.data || [], about: ab.data || [], expertise: ex.data || [],
+        toolkit: tk.data || [], domain: dm.data || [], education: ed.data || [], certs: ce.data || [],
+      });
+
       const highlightRefs = Object.values(CAREER_HIGHLIGHTS).flat();
       const achievementRefs = highlightRefs.filter((h) => h.type === "achievement").map((h) => h.ref);
       const projectRefs = highlightRefs.filter((h) => h.type === "project").map((h) => h.ref);
-      const testimonialTitles = TESTIMONIALS.map((t) => t.title);
 
-      const [{ data: achievementRows }, { data: projectRows }, { data: testimonialRows }, { data: roleRows }] = await Promise.all([
-        supabase.from("evidence").select("title, bullet").in("title", achievementRefs),
+      const [{ data: achievementRows }, { data: projectRows }, { data: testimonialRows }, { data: awardRows }, { data: roleRows }] = await Promise.all([
+        supabase.from("achievements").select("title, bullet").in("title", achievementRefs),
         supabase.from("projects").select("name, description").in("name", projectRefs),
-        supabase.from("evidence").select("title, quote, source").in("title", testimonialTitles),
+        supabase.from("reviews").select("id, quote, source").eq("highlighted", true).order("sort_order"),
+        supabase.from("awards").select("id, title, bullet").eq("highlighted", true).order("sort_order"),
         supabase.from("roles").select("job_title, team, start_date, end_date, companies(name)").order("start_date"),
       ]);
       if (cancelled) return;
@@ -201,9 +145,8 @@ export default function Profile() {
       projectRows?.forEach((r) => { hText[r.name] = r.description; });
       setHighlightText(hText);
 
-      const tText = {};
-      testimonialRows?.forEach((r) => { tText[r.title] = { quote: r.quote, source: r.source }; });
-      setTestimonialText(tText);
+      setTestimonials(testimonialRows || []);
+      setAwards(awardRows || []);
 
       const items = [...(roleRows || [])].reverse().map((r) => ({
         org: r.companies.name,
@@ -253,11 +196,6 @@ export default function Profile() {
             <span className="font-mono text-xs px-3 py-1.5 rounded-full text-white" style={{ background: ACCENT }}>Career Profile</span>
             <a href={EXPLORER_URL} className="font-mono text-xs px-3 py-1.5 rounded-full border border-black/15 text-black/60 hover:border-black/30">Achievement Explorer</a>
             <a href={INTERVIEW_URL} className="font-mono text-xs px-3 py-1.5 rounded-full border border-black/15 text-black/60 hover:border-black/30">Interview Mode</a>
-            <div className="w-px h-5 bg-black/15 mx-2" />
-            {/* Placeholder implementation: plain mailto link. Intended future behavior is a lightweight
-                purpose-selector modal ("Request my CV" / "Discuss an opportunity" / "Just want to connect"),
-                each prefilling a different message template — not built yet. */}
-            <a href="mailto:nedyuen@gmail.com" className="font-mono text-xs font-semibold px-4 py-2 rounded-full text-white hover:opacity-90 transition-opacity" style={{ background: ACCENT }}>Contact Me</a>
           </div>
         </div>
       </div>
@@ -291,7 +229,7 @@ export default function Profile() {
         <div className="mt-8 bg-white rounded-lg border border-black/10 p-4">
           <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-2">Roles I'm looking for</div>
           <div className="flex flex-wrap gap-2">
-            {ROLES.map((r) => (
+            {content.targetRoles.map((tr) => tr.label).map((r) => (
               <a key={r} href={explorerLink({ preset: r })} className="font-mono text-xs px-3 py-1.5 rounded-full border transition-colors" style={{ borderColor: ACCENT, color: ACCENT }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = ACCENT; e.currentTarget.style.color = "#fff"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = ACCENT; }}>{r}</a>
@@ -304,14 +242,14 @@ export default function Profile() {
       <section className="max-w-6xl mx-auto px-6 py-14 border-t border-black/10">
         <SectionHeader eyebrow="01 — Why Hire Me" title="Why should you hire me?" icon="target" />
         <div className="grid md:grid-cols-2 gap-x-10 gap-y-6">
-          {REASONS.map((r) => (
-            <div key={r.t} className="flex gap-3">
+          {content.reasons.map((r) => (
+            <div key={r.id} className="flex gap-3">
               <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
                 <Icon name={r.icon} size={15} color={ACCENT} />
               </div>
               <div>
-                <div className="font-display font-semibold text-sm">{r.t}</div>
-                <div className="text-black/60 text-sm mt-1 leading-relaxed">{r.d}</div>
+                <div className="font-display font-semibold text-sm">{r.title}</div>
+                <div className="text-black/60 text-sm mt-1 leading-relaxed">{r.description}</div>
               </div>
             </div>
           ))}
@@ -325,36 +263,23 @@ export default function Profile() {
           <button onClick={() => setAboutTab("personality")}
             className={`px-4 py-2 rounded-md text-sm font-mono border ${aboutTab === "personality" ? "text-white border-transparent" : "border-black/15 text-black/50"}`}
             style={aboutTab === "personality" ? { background: ACCENT } : {}}>Personality</button>
-          <button onClick={() => setAboutTab("workstyle")}
-            className={`px-4 py-2 rounded-md text-sm font-mono border ${aboutTab === "workstyle" ? "text-white border-transparent" : "border-black/15 text-black/50"}`}
-            style={aboutTab === "workstyle" ? { background: ACCENT } : {}}>Work Style</button>
+          <button onClick={() => setAboutTab("work_style")}
+            className={`px-4 py-2 rounded-md text-sm font-mono border ${aboutTab === "work_style" ? "text-white border-transparent" : "border-black/15 text-black/50"}`}
+            style={aboutTab === "work_style" ? { background: ACCENT } : {}}>Work Style</button>
         </div>
-        {aboutTab === "personality" ? (
-          <ul className="grid md:grid-cols-2 gap-x-8 gap-y-3">
-            {PERSONALITY.map((p) => (
-              <li key={p.t} className="flex gap-3">
-                <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
-                  <Icon name={p.icon} size={14} color={ACCENT} />
-                </div>
-                <div className="text-sm text-black/70 leading-relaxed pt-0.5">{p.t}</div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <>
-            <p className="text-sm text-black/50 mb-5">Ned enjoys doing pieces of work that allow him to:</p>
-            <ul className="grid md:grid-cols-2 gap-x-8 gap-y-3">
-              {WORK_PREFS.map((w) => (
-                <li key={w.t} className="flex gap-3">
-                  <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
-                    <Icon name={w.icon} size={14} color={ACCENT} />
-                  </div>
-                  <div className="text-sm text-black/70 leading-relaxed pt-0.5">{w.t}</div>
-                </li>
-              ))}
-            </ul>
-          </>
+        {aboutTab === "work_style" && (
+          <p className="text-sm text-black/50 mb-5">Ned enjoys doing pieces of work that allow him to:</p>
         )}
+        <ul className="grid md:grid-cols-2 gap-x-8 gap-y-3">
+          {content.about.filter((a) => a.kind === aboutTab).map((a) => (
+            <li key={a.id} className="flex gap-3">
+              <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
+                <Icon name={a.icon} size={14} color={ACCENT} />
+              </div>
+              <div className="text-sm text-black/70 leading-relaxed pt-0.5">{a.text}</div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* EXPERTISE */}
@@ -364,17 +289,17 @@ export default function Profile() {
           On paper, a Transformation Lead. In practice, working at the intersection of Strategy, Operations, Product, Data, Programming, Change, Finance and Management.
         </p>
         <div className="grid md:grid-cols-2 gap-4 mb-8">
-          {FUNCTIONAL.map((f) => {
-            const highlights = CAREER_HIGHLIGHTS[f.cat] || [];
+          {content.expertise.map((f) => {
+            const highlights = CAREER_HIGHLIGHTS[f.category] || [];
             return (
-              <a key={f.cat} href={explorerLink({ cat: f.cat })} className="bg-white rounded-lg border border-black/10 p-5 flex flex-col hover:border-black/25 transition-colors">
+              <a key={f.id} href={explorerLink({ cat: f.category })} className="bg-white rounded-lg border border-black/10 p-5 flex flex-col hover:border-black/25 transition-colors">
                 <div className="flex gap-3">
                   <div className="w-9 h-9 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
                     <Icon name={f.icon} size={16} color={ACCENT} />
                   </div>
                   <div>
-                    <div className="font-display font-semibold text-sm mb-1">{f.cat}</div>
-                    <div className="text-xs text-black/60 leading-relaxed">{f.items.join(" · ")}</div>
+                    <div className="font-display font-semibold text-sm mb-1">{f.category}</div>
+                    <div className="text-xs text-black/60 leading-relaxed">{(f.skills || []).join(" · ")}</div>
                   </div>
                 </div>
                 {highlights.length > 0 && (
@@ -387,7 +312,7 @@ export default function Profile() {
                         </p>
                       )
                     ))}
-                    <div className="text-[10px] font-mono mt-1.5" style={{ color: ACCENT }}>See all {f.cat} achievements →</div>
+                    <div className="text-[10px] font-mono mt-1.5" style={{ color: ACCENT }}>See all {f.category} achievements →</div>
                   </div>
                 )}
               </a>
@@ -395,9 +320,27 @@ export default function Profile() {
           })}
         </div>
 
+        {content.domain.length > 0 && (
+          <div className="mb-10">
+            <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-3">Finance domain — Capital Markets exposure</div>
+            <div className="grid md:grid-cols-3 gap-4">
+              {content.domain.map((d) => (
+                <div key={d.id} className="bg-white rounded-lg border border-black/10 p-5">
+                  <div className="font-display font-semibold text-sm mb-3">{d.category}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(d.items || []).map((item) => (
+                      <span key={item} className="text-[11px] font-mono px-2 py-0.5 rounded-md" style={{ background: `${ACCENT}12`, color: ACCENT }}>{item}</span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-3">Technical toolkit</div>
         <div className="flex flex-wrap gap-1.5">
-          {TECHNICAL.map((t) => (
+          {content.toolkit.map((k) => k.name).map((t) => (
             <a key={t} href={explorerLink({ q: t })} className="text-xs font-mono px-2.5 py-1 rounded-md border transition-colors" style={{ borderColor: ACCENT, color: ACCENT }}
               onMouseEnter={(e) => { e.currentTarget.style.background = ACCENT; e.currentTarget.style.color = "#fff"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = ACCENT; }}>{t}</a>
@@ -457,14 +400,14 @@ export default function Profile() {
           <div>
             <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-3 pb-2 border-b border-black/10">Education</div>
             <ul className="space-y-3">
-              {EDUCATION.map((e) => (
-                <li key={e.i} className="flex gap-3 items-start">
+              {content.education.map((e) => (
+                <li key={e.id} className="flex gap-3 items-start">
                   <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5" style={{ background: `${ACCENT}12` }}>
                     <Icon name={e.icon} size={15} color={ACCENT} />
                   </div>
                   <div>
-                    <div className="text-sm font-medium">{e.i}</div>
-                    <div className="text-xs text-black/50">{e.s}</div>
+                    <div className="text-sm font-medium">{e.title}</div>
+                    <div className="text-xs text-black/50">{e.institution}</div>
                   </div>
                 </li>
               ))}
@@ -473,13 +416,13 @@ export default function Profile() {
           <div>
             <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-3 pb-2 border-b border-black/10">Certifications</div>
             <div className="grid grid-cols-2 gap-3">
-              {QUALIFICATIONS.map((q) => (
-                <div key={q.cert} className="bg-white rounded-lg border border-black/10 p-4 flex flex-col items-center text-center gap-1.5">
+              {content.certs.filter((q) => q.highlighted).map((q) => (
+                <div key={q.id} className="bg-white rounded-lg border border-black/10 p-4 flex flex-col items-center text-center gap-1.5">
                   <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: `${ACCENT}15` }}>
                     <Icon name="medal" size={20} color={ACCENT} />
                   </div>
                   <div className="font-mono text-[9px] tracking-widest text-black/40 uppercase">{q.area}</div>
-                  <div className="text-xs font-medium leading-tight">{q.cert}</div>
+                  <div className="text-xs font-medium leading-tight">{q.display_name || q.name}</div>
                 </div>
               ))}
             </div>
@@ -487,15 +430,31 @@ export default function Profile() {
         </div>
       </section>
 
+      {/* AWARDS */}
+      {awards.length > 0 && (
+        <section className="max-w-6xl mx-auto px-6 py-14 border-t border-black/10">
+          <SectionHeader eyebrow="06 — Awards" title="What recognition have I received?" icon="medal" />
+          <div className="grid md:grid-cols-2 gap-5">
+            {awards.map((a) => (
+              <div key={a.id} className="bg-white rounded-lg border border-black/10 border-l-4 p-6" style={{ borderLeftColor: ACCENT }}>
+                <Icon name="medal" size={26} color={`${ACCENT}45`} />
+                <div className="font-display text-base font-semibold mt-2">{a.title}</div>
+                <p className="text-sm text-black/70 leading-relaxed mt-1">{a.bullet}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* TESTIMONIALS */}
       <section className="max-w-6xl mx-auto px-6 py-14 border-t border-black/10">
-        <SectionHeader eyebrow="06 — Testimonials" title="What do people say about me?" icon="quote" />
+        <SectionHeader eyebrow="07 — Testimonials" title="What do people say about me?" icon="quote" />
         <div className="grid md:grid-cols-2 gap-5">
-          {TESTIMONIALS.filter((t) => testimonialText[t.title]).map((t) => (
-            <div key={t.title} className="bg-white rounded-lg border border-black/10 border-l-4 p-6" style={{ borderLeftColor: ACCENT }}>
+          {testimonials.map((t) => (
+            <div key={t.id} className="bg-white rounded-lg border border-black/10 border-l-4 p-6" style={{ borderLeftColor: ACCENT }}>
               <Icon name="quote" size={26} color={`${ACCENT}45`} />
-              <p className="text-sm text-black/70 italic leading-relaxed mt-2">{testimonialText[t.title].quote}</p>
-              <div className="font-mono text-[11px] text-black/40 mt-4">— {testimonialText[t.title].source}</div>
+              <p className="text-sm text-black/70 italic leading-relaxed mt-2">{t.quote}</p>
+              <div className="font-mono text-[11px] text-black/40 mt-4">— {t.source}</div>
             </div>
           ))}
         </div>
@@ -529,7 +488,7 @@ export default function Profile() {
           </a>
         </div>
         <div className="flex items-center gap-5 mt-8 pt-8 border-t border-black/10">
-          <a href="mailto:nedyuen@gmail.com" className="flex items-center gap-1.5 text-xs font-mono text-black/50 hover:text-black transition-colors">
+          <a href="mailto:career@nedyuen.com" className="flex items-center gap-1.5 text-xs font-mono text-black/50 hover:text-black transition-colors">
             <Icon name="mail" size={14} color="currentColor" />Email
           </a>
           <a href="https://www.linkedin.com/in/nedyuen/" className="flex items-center gap-1.5 text-xs font-mono text-black/50 hover:text-black transition-colors">
