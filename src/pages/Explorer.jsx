@@ -39,7 +39,7 @@ async function fetchExplorerData() {
     supabase.from("positions").select("id, role_id"),
     supabase.from("achievements").select("*").order("sort_order"),
     supabase.from("awards").select("*").order("sort_order"),
-    supabase.from("reviews").select("*").order("sort_order"),
+    supabase.from("reviews").select("*").eq("hidden", false).order("sort_order"),
   ]);
   if (companiesErr) throw companiesErr;
   if (rolesErr) throw rolesErr;

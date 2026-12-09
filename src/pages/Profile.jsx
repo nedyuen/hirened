@@ -86,6 +86,109 @@ function explorerLink(params) {
   return `${EXPLORER_URL}?${qs}`;
 }
 
+// Shared "one-liner on demand" behaviour for education, certifications and awards: on devices with a real
+// hover, hovering (or keyboard-focusing) the item reveals its one-liner; touch devices get a small i / +
+// button that toggles it instead.
+function useReveal() {
+  const [open, setOpen] = useState(false);
+  const canHover = typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover)").matches;
+  const bind = canHover
+    ? { onMouseEnter: () => setOpen(true), onMouseLeave: () => setOpen(false), onFocus: () => setOpen(true), onBlur: () => setOpen(false) }
+    : {};
+  return { open, bind, toggle: () => setOpen((o) => !o) };
+}
+
+function RevealButton({ open, toggle, icon, label }) {
+  return (
+    <button type="button" onClick={toggle} aria-expanded={open} aria-label={label}
+      className="absolute top-2 right-2 hidden [@media(hover:none)]:flex w-5 h-5 items-center justify-center rounded-full border text-[11px] leading-none font-mono"
+      style={{ borderColor: `${ACCENT}60`, color: ACCENT }}>
+      {icon === "plus" ? <span className={`transition-transform duration-200 ${open ? "rotate-45" : ""}`}>+</span> : "i"}
+    </button>
+  );
+}
+
+function RevealText({ open, className = "", children }) {
+  return (
+    <div className={`grid transition-all duration-200 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+      <div className="overflow-hidden"><p className={`pt-1.5 ${className}`}>{children}</p></div>
+    </div>
+  );
+}
+
+function EducationItem({ e }) {
+  const { open, bind, toggle } = useReveal();
+  const Row = e.course_url ? "a" : "div";
+  return (
+    <li {...bind} className="relative">
+      <Row {...(e.course_url ? { href: e.course_url, target: "_blank", rel: "noopener noreferrer" } : {})}
+        className={`flex gap-3 items-start pr-6 ${e.course_url ? "group" : ""}`}>
+        <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5" style={{ background: `${ACCENT}12` }}>
+          <Icon name={e.icon} size={15} color={ACCENT} />
+        </div>
+        <div>
+          <div className={`text-sm font-medium ${e.course_url ? "group-hover:underline" : ""}`}>{e.title}</div>
+          <div className="text-xs text-black/50">{e.institution}</div>
+        </div>
+      </Row>
+      {e.description && (
+        <>
+          <RevealButton open={open} toggle={toggle} icon="i" label={`About ${e.title}`} />
+          <div className="pl-11"><RevealText open={open} className="text-xs text-black/60 leading-relaxed">{e.description}</RevealText></div>
+        </>
+      )}
+    </li>
+  );
+}
+
+function CertCard({ q }) {
+  const { open, bind, toggle } = useReveal();
+  const Body = q.course_url ? "a" : "div";
+  return (
+    // Fixed-size card: the one-liner appears as an overlay inside it, so revealing never changes the size.
+    <div {...bind} className={`relative h-36 overflow-hidden bg-white rounded-lg border border-black/10 ${q.course_url ? "hover:border-black/25 transition-colors" : ""}`}>
+      <Body {...(q.course_url ? { href: q.course_url, target: "_blank", rel: "noopener noreferrer" } : {})}
+        className="h-full p-4 flex flex-col items-center justify-center text-center gap-1.5">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: `${ACCENT}15` }}>
+          <Icon name="medal" size={20} color={ACCENT} />
+        </div>
+        <div className="font-mono text-[9px] tracking-widest text-black/40 uppercase">{q.area}</div>
+        <div className="text-xs font-medium leading-tight line-clamp-2">{q.display_name || q.name}</div>
+      </Body>
+      {q.description && (
+        <>
+          <div className={`absolute inset-0 bg-white px-4 py-3 flex flex-col items-center justify-center text-center gap-1 pointer-events-none transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}>
+            <div className="font-mono text-[9px] tracking-widest uppercase" style={{ color: ACCENT }}>{q.area}</div>
+            <p className="text-[11px] text-black/65 leading-snug line-clamp-5">{q.description}</p>
+          </div>
+          <RevealButton open={open} toggle={toggle} icon="i" label={`About ${q.display_name || q.name}`} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function AwardCard({ a }) {
+  const { open, bind, toggle } = useReveal();
+  return (
+    <div {...bind} className="group relative bg-white rounded-xl border border-black/10 px-4 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-black/20">
+      <div className="flex items-center gap-3 pr-6">
+        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 ring-1"
+          style={{ background: `linear-gradient(135deg, ${ACCENT}22, ${ACCENT}0A)`, "--tw-ring-color": `${ACCENT}35` }}>
+          <Icon name="medal" size={18} color={ACCENT} />
+        </div>
+        <div className="font-display text-sm font-semibold leading-snug line-clamp-2">{a.title}</div>
+      </div>
+      {a.bullet && (
+        <>
+          <RevealButton open={open} toggle={toggle} icon="plus" label={`About ${a.title}`} />
+          <div className="pl-[52px]"><RevealText open={open} className="text-xs text-black/65 leading-relaxed">{a.bullet}</RevealText></div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function SectionHeader({ eyebrow, title, icon }) {
   return (
     <div className="mb-6 flex items-center gap-3">
@@ -111,6 +214,8 @@ export default function Profile() {
   // Rows with highlighted = true in the `reviews` / `awards` tables — toggle in Supabase to change what shows.
   const [testimonials, setTestimonials] = useState([]);
   const [awards, setAwards] = useState([]);
+  // Footer totals: all achievements, all awards, and reviews that aren't hidden. null until loaded.
+  const [counts, setCounts] = useState({ achievements: null, awards: null, reviews: null });
   const [timeline, setTimeline] = useState([]);
   // Static-ish profile content, editable in Supabase (see scripts/profile-content-tables.sql).
   const [content, setContent] = useState({ targetRoles: [], reasons: [], about: [], expertise: [], toolkit: [], domain: [], education: [], certs: [] });
@@ -134,7 +239,7 @@ export default function Profile() {
       const [{ data: achievementRows }, { data: projectRows }, { data: testimonialRows }, { data: awardRows }, { data: roleRows }] = await Promise.all([
         supabase.from("achievements").select("title, bullet").in("title", achievementRefs),
         supabase.from("projects").select("name, description").in("name", projectRefs),
-        supabase.from("reviews").select("id, quote, reviewer_name, reviewer_title, reviewer_team, reviewer_client_name, companies(name)").eq("highlighted", true).order("sort_order"),
+        supabase.from("reviews").select("id, quote, reviewer_name, reviewer_title, reviewer_team, reviewer_client_name, companies(name)").eq("highlighted", true).eq("hidden", false).order("sort_order"),
         supabase.from("awards").select("id, title, bullet").eq("highlighted", true).order("sort_order"),
         supabase.from("roles").select("job_title, team, start_date, end_date, companies(name)").order("start_date"),
       ]);
@@ -149,6 +254,15 @@ export default function Profile() {
         ...r, source: [r.reviewer_name, r.reviewer_title, r.reviewer_team, r.companies?.name || r.reviewer_client_name].filter(Boolean).join(" | "),
       })));
       setAwards(awardRows || []);
+
+      const head = { count: "exact", head: true };
+      const [ac, aw, rv] = await Promise.all([
+        supabase.from("achievements").select("*", head),
+        supabase.from("awards").select("*", head),
+        supabase.from("reviews").select("*", head).eq("hidden", false),
+      ]);
+      if (cancelled) return;
+      setCounts({ achievements: ac.count, awards: aw.count, reviews: rv.count });
 
       const items = [...(roleRows || [])].reverse().map((r) => ({
         org: r.companies.name,
@@ -402,31 +516,13 @@ export default function Profile() {
           <div>
             <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-3 pb-2 border-b border-black/10">Education</div>
             <ul className="space-y-3">
-              {content.education.map((e) => (
-                <li key={e.id} className="flex gap-3 items-start">
-                  <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5" style={{ background: `${ACCENT}12` }}>
-                    <Icon name={e.icon} size={15} color={ACCENT} />
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium">{e.title}</div>
-                    <div className="text-xs text-black/50">{e.institution}</div>
-                  </div>
-                </li>
-              ))}
+              {content.education.map((e) => <EducationItem key={e.id} e={e} />)}
             </ul>
           </div>
           <div>
             <div className="font-mono text-[10px] tracking-widest text-black/40 uppercase mb-3 pb-2 border-b border-black/10">Certifications</div>
             <div className="grid grid-cols-2 gap-3">
-              {content.certs.filter((q) => q.highlighted).map((q) => (
-                <div key={q.id} className="bg-white rounded-lg border border-black/10 p-4 flex flex-col items-center text-center gap-1.5">
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: `${ACCENT}15` }}>
-                    <Icon name="medal" size={20} color={ACCENT} />
-                  </div>
-                  <div className="font-mono text-[9px] tracking-widest text-black/40 uppercase">{q.area}</div>
-                  <div className="text-xs font-medium leading-tight">{q.display_name || q.name}</div>
-                </div>
-              ))}
+              {content.certs.filter((q) => !q.hidden).map((q) => <CertCard key={q.id} q={q} />)}
             </div>
           </div>
         </div>
@@ -436,14 +532,8 @@ export default function Profile() {
       {awards.length > 0 && (
         <section className="max-w-6xl mx-auto px-6 py-14 border-t border-black/10">
           <SectionHeader eyebrow="06 — Awards" title="What recognition have I received?" icon="medal" />
-          <div className="grid md:grid-cols-2 gap-5">
-            {awards.map((a) => (
-              <div key={a.id} className="bg-white rounded-lg border border-black/10 border-l-4 p-6" style={{ borderLeftColor: ACCENT }}>
-                <Icon name="medal" size={26} color={`${ACCENT}45`} />
-                <div className="font-display text-base font-semibold mt-2">{a.title}</div>
-                <p className="text-sm text-black/70 leading-relaxed mt-1">{a.bullet}</p>
-              </div>
-            ))}
+          <div className="grid sm:grid-cols-2 gap-3 items-start">
+            {awards.map((a) => <AwardCard key={a.id} a={a} />)}
           </div>
         </section>
       )}
@@ -465,16 +555,16 @@ export default function Profile() {
       {/* CTA */}
       <footer className="max-w-6xl mx-auto px-6 py-16 border-t border-black/10">
         <div className="grid grid-cols-3 gap-3 mb-10">
-          <a href={explorerLink({ tier: "highlighted" })} className="bg-white rounded-lg border border-black/10 p-5 text-center hover:border-black/25 transition-colors">
-            <div className="font-display text-2xl font-semibold" style={{ color: ACCENT }}>4</div>
-            <div className="text-[11px] font-mono text-black/40 mt-1">Highlighted achievements</div>
+          <a href={explorerLink({ type: "achievement" })} className="bg-white rounded-lg border border-black/10 p-5 text-center hover:border-black/25 transition-colors">
+            <div className="font-display text-2xl font-semibold" style={{ color: ACCENT }}>{counts.achievements ?? "–"}</div>
+            <div className="text-[11px] font-mono text-black/40 mt-1">Achievements</div>
           </a>
           <a href={explorerLink({ type: "award" })} className="bg-white rounded-lg border border-black/10 p-5 text-center hover:border-black/25 transition-colors">
-            <div className="font-display text-2xl font-semibold" style={{ color: ACCENT }}>6</div>
+            <div className="font-display text-2xl font-semibold" style={{ color: ACCENT }}>{counts.awards ?? "–"}</div>
             <div className="text-[11px] font-mono text-black/40 mt-1">Awards</div>
           </a>
           <a href={explorerLink({ type: "review" })} className="bg-white rounded-lg border border-black/10 p-5 text-center hover:border-black/25 transition-colors">
-            <div className="font-display text-2xl font-semibold" style={{ color: ACCENT }}>2</div>
+            <div className="font-display text-2xl font-semibold" style={{ color: ACCENT }}>{counts.reviews ?? "–"}</div>
             <div className="text-[11px] font-mono text-black/40 mt-1">Reviews</div>
           </a>
         </div>
