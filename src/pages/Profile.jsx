@@ -134,7 +134,7 @@ export default function Profile() {
       const [{ data: achievementRows }, { data: projectRows }, { data: testimonialRows }, { data: awardRows }, { data: roleRows }] = await Promise.all([
         supabase.from("achievements").select("title, bullet").in("title", achievementRefs),
         supabase.from("projects").select("name, description").in("name", projectRefs),
-        supabase.from("reviews").select("id, quote, source").eq("highlighted", true).order("sort_order"),
+        supabase.from("reviews").select("id, quote, reviewer_name, reviewer_title, reviewer_team, reviewer_client_name, companies(name)").eq("highlighted", true).order("sort_order"),
         supabase.from("awards").select("id, title, bullet").eq("highlighted", true).order("sort_order"),
         supabase.from("roles").select("job_title, team, start_date, end_date, companies(name)").order("start_date"),
       ]);
@@ -145,7 +145,9 @@ export default function Profile() {
       projectRows?.forEach((r) => { hText[r.name] = r.description; });
       setHighlightText(hText);
 
-      setTestimonials(testimonialRows || []);
+      setTestimonials((testimonialRows || []).map((r) => ({
+        ...r, source: [r.reviewer_name, r.reviewer_title, r.reviewer_team, r.companies?.name || r.reviewer_client_name].filter(Boolean).join(" | "),
+      })));
       setAwards(awardRows || []);
 
       const items = [...(roleRows || [])].reverse().map((r) => ({

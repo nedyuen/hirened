@@ -58,6 +58,10 @@ Personal site selling Ned Yuen's professional experience to employers. Three pag
 
 - **`domain_expertise` table + "Finance domain" block in Profile's Expertise section** (above Technical toolkit): one row per group (`category` = Processes | Products | Systems, `items text[]`, `sort_order`, public-read/owner-write RLS), same shape as `expertise_areas`. Seeded with 20 processes / 11 products / 11 systems. Items render as plain non-clickable chips (unlike toolkit chips, which link to Explorer search) — free-text search on e.g. "IRS" may match nothing, so linking was deliberately left out. The block is hidden when the table is empty.
 
+- **Projects link to positions; evidence links to roles (supersedes the `position_id` plan above).** `position_id` was dropped from `achievements`/`awards`/`reviews` — they link via `role_id` or `project_id`, and `role_id` stays there permanently (`level` stays `role`/`project`). All 34 projects have `position_id` filled, and Explorer derives a project's role via `project → position → role`. `projects.role_id` has been dropped and `position_id` is the project's only link to a role.
+
+- **`reviews.source` split** into `reviewer_name`, `reviewer_title`, `reviewer_team`, `reviewer_company_id` (FK `companies`, employers only) and `reviewer_client_name` (text, for client-side reviewers e.g. Goldman Sachs / Morgan Stanley). Explorer and Profile rebuild the "Name | Title | Team | Company" line from these. The old `source` column is no longer read; to be dropped after the new code is deployed (`alter table reviews drop column source;`).
+
 ## Non-negotiable constraints
 - **Company = employer only** (UBS, Accenture, JP Morgan). Never make a client (Goldman Sachs, Morgan Stanley) a foreign-keyed `companies` row — they go in `client_name` as plain text. This was a real bug caught before shipping; don't reintroduce it.
 - **Role** (job stint / job title) and **Delivery role** (project-specific hat, e.g. Product Manager) are different fields. Never merge them.

@@ -27,14 +27,16 @@ const TARGET_ROLES = {
 // Fetches companies/roles/projects/evidence from Supabase and assembles the same flat row shape the
 // UI already expects (company, employer, jobTitle, functionalRole, project, description, bullet, detail,
 // metric, title, quote, source, type, level, tags, highlighted, sort_order, placeholder). Role
-// assignment now comes straight from each row's own FK (role_id, or via its project's role_id) —
-// no more year/client-based resolveRole() guessing, since seeding already set these correctly once.
+// assignment comes straight from FKs: evidence.role_id for role-level rows, project → position → role
+// for projects — no year/client-based resolveRole() guessing.
 async function fetchExplorerData() {
   const [{ data: companiesRaw, error: companiesErr }, { data: rolesRaw, error: rolesErr },
-    { data: projectsRaw, error: projectsErr }, achievements, awards, reviews] = await Promise.all([
+    { data: projectsRaw, error: projectsErr }, { data: positionsRaw, error: positionsErr },
+    achievements, awards, reviews] = await Promise.all([
     supabase.from("companies").select("*").order("sort_order"),
     supabase.from("roles").select("*").order("start_date"),
     supabase.from("projects").select("*").order("sort_order"),
+    supabase.from("positions").select("id, role_id"),
     supabase.from("achievements").select("*").order("sort_order"),
     supabase.from("awards").select("*").order("sort_order"),
     supabase.from("reviews").select("*").order("sort_order"),
@@ -42,22 +44,26 @@ async function fetchExplorerData() {
   if (companiesErr) throw companiesErr;
   if (rolesErr) throw rolesErr;
   if (projectsErr) throw projectsErr;
+  if (positionsErr) throw positionsErr;
   for (const r of [achievements, awards, reviews]) if (r.error) throw r.error;
+  const companyNameById = new Map(companiesRaw.map((c) => [c.id, c.name]));
   // Each type lives in its own table; tag rows with `type` so the UI sees one flat evidence list.
   const evidenceRaw = [
     ...achievements.data.map((e) => ({ ...e, type: "achievement" })),
     ...awards.data.map((e) => ({ ...e, type: "award" })),
-    ...reviews.data.map((e) => ({ ...e, type: "review" })),
+    ...reviews.data.map((e) => ({ ...e, type: "review",
+      source: [e.reviewer_name, e.reviewer_title, e.reviewer_team, companyNameById.get(e.reviewer_company_id) || e.reviewer_client_name].filter(Boolean).join(" | "),
+    })),
   ].sort((a, b) => a.sort_order - b.sort_order);
 
-  const companyNameById = new Map(companiesRaw.map((c) => [c.id, c.name]));
   const roleById = new Map(rolesRaw.map((r) => [r.id, r]));
 
   const companies = companiesRaw.map((c) => ({ name: c.name, blurb: c.blurb }));
   const roles = rolesRaw.map((r) => ({ company: companyNameById.get(r.company_id), title: r.job_title, description: r.description }));
 
+  const roleIdByPositionId = new Map(positionsRaw.map((p) => [p.id, p.role_id]));
   const projects = projectsRaw.map((p) => {
-    const role = roleById.get(p.role_id);
+    const role = roleById.get(roleIdByPositionId.get(p.position_id));
     const employer = companyNameById.get(role.company_id);
     return {
       id: p.id,
