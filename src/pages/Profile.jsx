@@ -17,22 +17,6 @@ const SUMMARY = [
   "His track record is built on data-driven advisory, process optimisation, and technical product delivery — combining interdisciplinary skills to produce high-quality outcomes wherever the work sits. He is PRINCE2 and Agile Scrum certified.",
 ];
 
-// Hand-maintained, same pattern as Explorer.jsx's TARGET_ROLES — Ned edits this directly to control which
-// proof example surfaces per category. type: 'achievement' pulls a specific bullet (sharp, metric-driven);
-// type: 'project' pulls the project's description instead (general, when a granular metric isn't the point).
-// `ref` must match an evidence `title` or project `name` exactly as it appears in Explorer.jsx.
-const CAREER_HIGHLIGHTS = {
-  Strategy: [{ type: "project", ref: "Prime Transformation" }],
-  Operations: [{ type: "achievement", ref: "Trade reporting control framework" }],
-  Product: [{ type: "achievement", ref: "One-stop-shop trade processing platform" }],
-  Data: [{ type: "achievement", ref: "Digital & Platform Services Excellence Award" }],
-  Programming: [{ type: "achievement", ref: "Automated Bloomberg data feeds" }],
-  Change: [{ type: "achievement", ref: "Scrum, DevOps & ML analytics adoption" }],
-  Finance: [{ type: "achievement", ref: "Reactivated $1M in dormant client revenue" }],
-  Management: [{ type: "achievement", ref: "MBA sponsorship, Senior Leader Apprenticeship" }],
-};
-
-
 
 const ICONS = {
   target: "M12 2a10 10 0 100 20 10 10 0 000-20zm0 4a6 6 0 110 12 6 6 0 010-12zm0 4a2 2 0 100 4 2 2 0 000-4z",
@@ -87,37 +71,87 @@ function explorerLink(params) {
 }
 
 // Shared "one-liner on demand" behaviour for education, certifications and awards: on devices with a real
-// hover, hovering (or keyboard-focusing) the item reveals its one-liner; touch devices get a small i / +
-// button that toggles it instead.
-function useReveal() {
+// hover, hovering (or keyboard-focusing) the item reveals its one-liner. On touch devices, tapping anywhere
+// on the item toggles it instead — and the item's external link is suppressed there (only when there's a
+// one-liner to show, so items without text keep their link).
+function useReveal(hasText) {
   const [open, setOpen] = useState(false);
   const canHover = typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover)").matches;
-  const bind = canHover
-    ? { onMouseEnter: () => setOpen(true), onMouseLeave: () => setOpen(false), onFocus: () => setOpen(true), onBlur: () => setOpen(false) }
-    : {};
-  return { open, bind, toggle: () => setOpen((o) => !o) };
+  let bind = {};
+  if (canHover) bind = { onMouseEnter: () => setOpen(true), onMouseLeave: () => setOpen(false), onFocus: () => setOpen(true), onBlur: () => setOpen(false) };
+  else if (hasText) bind = { onClick: (e) => { e.preventDefault(); setOpen((o) => !o); } };
+  return { open, bind };
 }
 
-function RevealButton({ open, toggle, icon, label }) {
+// Touch-only visual hint (i / +) that an item can be tapped open; the tap itself is handled by the item.
+function RevealHint({ open, icon }) {
   return (
-    <button type="button" onClick={toggle} aria-expanded={open} aria-label={label}
-      className="absolute top-2 right-2 hidden [@media(hover:none)]:flex w-5 h-5 items-center justify-center rounded-full border text-[11px] leading-none font-mono"
+    <span aria-hidden="true"
+      className="absolute top-2 right-2 hidden [@media(hover:none)]:flex w-5 h-5 items-center justify-center rounded-full border text-[11px] leading-none font-mono pointer-events-none"
       style={{ borderColor: `${ACCENT}60`, color: ACCENT }}>
       {icon === "plus" ? <span className={`transition-transform duration-200 ${open ? "rotate-45" : ""}`}>+</span> : "i"}
-    </button>
+    </span>
   );
 }
 
 function RevealText({ open, className = "", children }) {
   return (
     <div className={`grid transition-all duration-200 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-      <div className="overflow-hidden"><p className={`pt-1.5 ${className}`}>{children}</p></div>
+      <div className="overflow-hidden"><div className={`pt-1.5 ${className}`}>{children}</div></div>
+    </div>
+  );
+}
+
+// Expertise card: icon, name and skills; hovering (desktop) / tapping (touch) reveals every project tagged
+// with this expertise (names only, in projects.sort_order), each linking to the Explorer on that project.
+// The card body (desktop) and the always-visible "See all … →" footer open the Explorer on this expertise;
+// on touch the body tap toggles the projects, so the footer link (and the project chips) stop propagation
+// to keep working there.
+function ExpertiseCard({ f, projects }) {
+  const { open, bind } = useReveal(projects.length > 0);
+  const href = explorerLink({ cat: f.category });
+  const stop = (e) => e.stopPropagation();
+  return (
+    <div {...bind} className="relative bg-white rounded-lg border border-black/10 p-5 flex flex-col hover:border-black/25 transition-colors">
+      <a href={href} className={`flex gap-3 ${projects.length ? "pr-6" : ""}`}>
+        <div className="w-9 h-9 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
+          <Icon name={f.icon} size={16} color={ACCENT} />
+        </div>
+        <div>
+          <div className="font-display font-semibold text-sm mb-1">{f.category}</div>
+          <div className="text-xs text-black/60 leading-relaxed">{(f.skills || []).join(" · ")}</div>
+        </div>
+      </a>
+      {projects.length > 0 && (
+        <>
+          <RevealHint open={open} icon="plus" />
+          <RevealText open={open}>
+            <div className="mt-2 pt-3">
+              <div className="font-mono text-[9px] tracking-widest text-black/40 uppercase mb-2">Projects ({projects.length})</div>
+              <div className="flex flex-wrap gap-1.5">
+                {projects.map((name) => (
+                  <a key={name} href={explorerLink({ project: name })} onClick={stop}
+                    className="text-[11px] font-mono px-2 py-0.5 rounded-md transition-colors"
+                    style={{ background: `${ACCENT}12`, color: ACCENT }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = ACCENT; e.currentTarget.style.color = "#fff"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = `${ACCENT}12`; e.currentTarget.style.color = ACCENT; }}>{name}</a>
+                ))}
+              </div>
+            </div>
+          </RevealText>
+        </>
+      )}
+      <div className="mt-auto pt-3">
+        <a href={href} onClick={stop} className="block pt-3 border-t border-black/10 text-[10px] font-mono hover:underline" style={{ color: ACCENT }}>
+          See all {f.category} achievements →
+        </a>
+      </div>
     </div>
   );
 }
 
 function EducationItem({ e }) {
-  const { open, bind, toggle } = useReveal();
+  const { open, bind } = useReveal(!!e.description);
   const Row = e.course_url ? "a" : "div";
   return (
     <li {...bind} className="relative">
@@ -133,8 +167,16 @@ function EducationItem({ e }) {
       </Row>
       {e.description && (
         <>
-          <RevealButton open={open} toggle={toggle} icon="i" label={`About ${e.title}`} />
-          <div className="pl-11"><RevealText open={open} className="text-xs text-black/60 leading-relaxed">{e.description}</RevealText></div>
+          <RevealHint open={open} icon="i" />
+          <div className="pl-11">
+            <RevealText open={open} className="text-xs text-black/60 leading-relaxed">
+              {e.description}
+              {e.course_url && (
+                <a href={e.course_url} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}
+                  className="block mt-1 font-mono text-[10px] hover:underline" style={{ color: ACCENT }}>View course →</a>
+              )}
+            </RevealText>
+          </div>
         </>
       )}
     </li>
@@ -142,7 +184,7 @@ function EducationItem({ e }) {
 }
 
 function CertCard({ q }) {
-  const { open, bind, toggle } = useReveal();
+  const { open, bind } = useReveal(!!q.description);
   const Body = q.course_url ? "a" : "div";
   return (
     // Fixed-size card: the one-liner appears as an overlay inside it, so revealing never changes the size.
@@ -157,11 +199,16 @@ function CertCard({ q }) {
       </Body>
       {q.description && (
         <>
+          {/* Overlay itself ignores pointer events (clicks fall through to the card link); only its "View course" link is clickable, and only while revealed. */}
           <div className={`absolute inset-0 bg-white px-4 py-3 flex flex-col items-center justify-center text-center gap-1 pointer-events-none transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}>
             <div className="font-mono text-[9px] tracking-widest uppercase" style={{ color: ACCENT }}>{q.area}</div>
-            <p className="text-[11px] text-black/65 leading-snug line-clamp-5">{q.description}</p>
+            <p className="text-[11px] text-black/65 leading-snug line-clamp-4">{q.description}</p>
+            {q.course_url && (
+              <a href={q.course_url} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}
+                className={`font-mono text-[10px] hover:underline ${open ? "pointer-events-auto" : "pointer-events-none"}`} style={{ color: ACCENT }}>View course →</a>
+            )}
           </div>
-          <RevealButton open={open} toggle={toggle} icon="i" label={`About ${q.display_name || q.name}`} />
+          <RevealHint open={open} icon="i" />
         </>
       )}
     </div>
@@ -169,7 +216,7 @@ function CertCard({ q }) {
 }
 
 function AwardCard({ a }) {
-  const { open, bind, toggle } = useReveal();
+  const { open, bind } = useReveal(!!a.bullet);
   return (
     <div {...bind} className="group relative bg-white rounded-xl border border-black/10 px-4 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-black/20">
       <div className="flex items-center gap-3 pr-6">
@@ -181,7 +228,7 @@ function AwardCard({ a }) {
       </div>
       {a.bullet && (
         <>
-          <RevealButton open={open} toggle={toggle} icon="plus" label={`About ${a.title}`} />
+          <RevealHint open={open} icon="plus" />
           <div className="pl-[52px]"><RevealText open={open} className="text-xs text-black/65 leading-relaxed">{a.bullet}</RevealText></div>
         </>
       )}
@@ -206,11 +253,8 @@ function SectionHeader({ eyebrow, title, icon }) {
 export default function Profile() {
   const [aboutTab, setAboutTab] = useState("personality");
 
-  // Resolves CAREER_HIGHLIGHTS/TESTIMONIALS references and the Career Journey timeline live from
-  // Supabase, replacing the local hand-copied HIGHLIGHT_TEXT/TESTIMONIAL_TEXT/TIMELINE text that used
-  // to duplicate Explorer's data — one source of truth now, though matching by title/name string
-  // (not a stable ID) remains a known limitation, same as before.
-  const [highlightText, setHighlightText] = useState({});
+  // Project names grouped by expertise tag (projects.category_tags), in projects.sort_order.
+  const [projectsByCat, setProjectsByCat] = useState({});
   // Rows with highlighted = true in the `reviews` / `awards` tables — toggle in Supabase to change what shows.
   const [testimonials, setTestimonials] = useState([]);
   const [awards, setAwards] = useState([]);
@@ -232,23 +276,17 @@ export default function Profile() {
         toolkit: tk.data || [], domain: dm.data || [], education: ed.data || [], certs: ce.data || [],
       });
 
-      const highlightRefs = Object.values(CAREER_HIGHLIGHTS).flat();
-      const achievementRefs = highlightRefs.filter((h) => h.type === "achievement").map((h) => h.ref);
-      const projectRefs = highlightRefs.filter((h) => h.type === "project").map((h) => h.ref);
-
-      const [{ data: achievementRows }, { data: projectRows }, { data: testimonialRows }, { data: awardRows }, { data: roleRows }] = await Promise.all([
-        supabase.from("achievements").select("title, bullet").in("title", achievementRefs),
-        supabase.from("projects").select("name, description").in("name", projectRefs),
+      const [{ data: testimonialRows }, { data: awardRows }, { data: roleRows }, { data: projectTagRows }] = await Promise.all([
         supabase.from("reviews").select("id, quote, reviewer_name, reviewer_title, reviewer_team, reviewer_client_name, companies(name)").eq("highlighted", true).eq("hidden", false).order("sort_order"),
         supabase.from("awards").select("id, title, bullet").eq("highlighted", true).order("sort_order"),
         supabase.from("roles").select("job_title, team, start_date, end_date, companies(name)").order("start_date"),
+        supabase.from("projects").select("name, category_tags").order("sort_order"),
       ]);
       if (cancelled) return;
 
-      const hText = {};
-      achievementRows?.forEach((r) => { hText[r.title] = r.bullet; });
-      projectRows?.forEach((r) => { hText[r.name] = r.description; });
-      setHighlightText(hText);
+      const byCat = {};
+      projectTagRows?.forEach((p) => (p.category_tags || []).forEach((tag) => { (byCat[tag] ||= []).push(p.name); }));
+      setProjectsByCat(byCat);
 
       setTestimonials((testimonialRows || []).map((r) => ({
         ...r, source: [r.reviewer_name, r.reviewer_title, r.reviewer_team, r.companies?.name || r.reviewer_client_name].filter(Boolean).join(" | "),
@@ -402,38 +440,12 @@ export default function Profile() {
       <section className="max-w-6xl mx-auto px-6 py-14 border-t border-black/10">
         <SectionHeader eyebrow="03 — Functional & Technical Depth" title="What are my areas of expertise?" icon="cube" />
         <p className="text-sm text-black/50 mb-6 max-w-xl">
-          On paper, a Transformation Lead. In practice, working at the intersection of Strategy, Operations, Product, Data, Programming, Change, Finance and Management.
+          On paper, a Transformation Lead. In practice, working at the intersection of Strategy, Operations, Product, Data, Programming, Change, Finance, Management, AI and Consulting.
         </p>
         <div className="grid md:grid-cols-2 gap-4 mb-8">
-          {content.expertise.map((f) => {
-            const highlights = CAREER_HIGHLIGHTS[f.category] || [];
-            return (
-              <a key={f.id} href={explorerLink({ cat: f.category })} className="bg-white rounded-lg border border-black/10 p-5 flex flex-col hover:border-black/25 transition-colors">
-                <div className="flex gap-3">
-                  <div className="w-9 h-9 rounded-md flex items-center justify-center shrink-0" style={{ background: `${ACCENT}12` }}>
-                    <Icon name={f.icon} size={16} color={ACCENT} />
-                  </div>
-                  <div>
-                    <div className="font-display font-semibold text-sm mb-1">{f.category}</div>
-                    <div className="text-xs text-black/60 leading-relaxed">{(f.skills || []).join(" · ")}</div>
-                  </div>
-                </div>
-                {highlights.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-black/10">
-                    {highlights.map((h, i) => (
-                      highlightText[h.ref] && (
-                        <p key={i} className="text-[11px] text-black/50 leading-relaxed line-clamp-2">
-                          <span className="font-mono text-[9px] uppercase tracking-wide text-black/35 mr-1">Example —</span>
-                          {highlightText[h.ref]}
-                        </p>
-                      )
-                    ))}
-                    <div className="text-[10px] font-mono mt-1.5" style={{ color: ACCENT }}>See all {f.category} achievements →</div>
-                  </div>
-                )}
-              </a>
-            );
-          })}
+          {content.expertise.map((f) => (
+            <ExpertiseCard key={f.id} f={f} projects={projectsByCat[f.category] || []} />
+          ))}
         </div>
 
         {content.domain.length > 0 && (

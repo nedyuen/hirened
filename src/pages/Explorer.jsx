@@ -6,7 +6,7 @@ const INK = "#1C2230";
 const ACCENTS = { "JP Morgan": "#1F5C56", "Goldman Sachs": "#A9803F", "Morgan Stanley": "#7A4B8C", "UBS": "#B0473C", "Accenture": "#3B5B7A" };
 const TYPE_COLORS = { achievement: "#1F5C56", award: "#B8860B", review: "#6B4C8A" };
 const HIGHLIGHT_COLOR = "#1E3A5F";
-const CATEGORIES = ["Strategy", "Operations", "Product", "Data", "Programming", "Change", "Finance", "Management"];
+const CATEGORIES = ["Strategy", "Operations", "Product", "Data", "Programming", "Change", "Finance", "Management", "AI", "Consulting"];
 const TYPES = ["achievement", "award", "review"];
 const LEVELS = { company: "Company-level", role: "Role-level", project: "Project-level" };
 
@@ -23,6 +23,23 @@ const TARGET_ROLES = {
   "AI Product Manager":        { categories: ["Data", "Product", "Programming"], deliveryRole: "Product Manager", audience: "tech" },
   "Technical Program Manager": { categories: ["Programming", "Operations"], deliveryRole: "Project Manager", audience: "tech" },
 };
+
+// "Show empty projects" is off by default; once ticked it's remembered for the tab session (so it survives
+// navigating to another page and back — those links are full page loads), but a browser reload resets it.
+const PLACEHOLDERS_KEY = "explorer.showPlaceholders";
+let reloadChecked = false;
+function loadShowPlaceholders() {
+  try {
+    if (!reloadChecked) {
+      reloadChecked = true;
+      if (performance.getEntriesByType("navigation")[0]?.type === "reload") sessionStorage.removeItem(PLACEHOLDERS_KEY);
+    }
+    return sessionStorage.getItem(PLACEHOLDERS_KEY) === "1";
+  } catch { return false; }
+}
+function saveShowPlaceholders(on) {
+  try { sessionStorage.setItem(PLACEHOLDERS_KEY, on ? "1" : "0"); } catch { /* storage unavailable: state just won't persist */ }
+}
 
 // Fetches companies/roles/projects/evidence from Supabase and assembles the same flat row shape the
 // UI already expects (company, employer, jobTitle, functionalRole, project, description, bullet, detail,
@@ -171,9 +188,9 @@ export default function Explorer() {
   // "Project context" box inside evidence cards, both keyed the same way as descByKey/detailByKey below.
   const [expandedProjectDetail, setExpandedProjectDetail] = useState(new Set());
   const toggleProjectDetail = (key) => setExpandedProjectDetail((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  const [showPlaceholders, setShowPlaceholders] = useState(true);
+  const [showPlaceholders, setShowPlaceholders] = useState(loadShowPlaceholders);
   const [minTier, setMinTier] = useState(initial.get("tier") || "all"); // 'all' | 'highlighted'
-  const hasIncomingFilters = ["type", "cat", "role", "tier", "preset", "company", "q", "groupBy"].some((p) => initial.get(p));
+  const hasIncomingFilters = ["type", "cat", "role", "tier", "preset", "company", "project", "q", "groupBy"].some((p) => initial.get(p));
   const [filtersOpen, setFiltersOpen] = useState(!hasIncomingFilters);
   const [activePreset, setActivePreset] = useState(initialPresetName);
   const applyPreset = (name) => {
@@ -476,7 +493,7 @@ export default function Explorer() {
             ))}
           </div>
           <label className="flex items-center gap-1.5 text-xs text-black/50 font-mono md:ml-auto cursor-pointer">
-            <input type="checkbox" checked={showPlaceholders} onChange={(e) => setShowPlaceholders(e.target.checked)} />
+            <input type="checkbox" checked={showPlaceholders} onChange={(e) => { setShowPlaceholders(e.target.checked); saveShowPlaceholders(e.target.checked); }} />
             Show empty projects ({rows.filter((r) => r.placeholder).length})
           </label>
         </div>
