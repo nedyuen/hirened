@@ -1,5 +1,17 @@
 import { useState, useRef, useEffect } from "react";
 
+// Keep the conversation in sessionStorage so it survives navigating away (e.g. to the Explorer) and back.
+// It is per-tab, gone when the tab closes, and deliberately cleared on a browser reload (checked once per document load).
+const STORE_KEY = "interview.chat";
+let savedChat = null;
+(function loadSaved() {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0];
+    if (nav?.type === "reload") { sessionStorage.removeItem(STORE_KEY); return; }
+    savedChat = JSON.parse(sessionStorage.getItem(STORE_KEY) || "null");
+  } catch { savedChat = null; }
+})();
+
 const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');`;
 const INK = "#1C2230";
 const ACCENT = "#1F5C56";
@@ -14,16 +26,33 @@ const SAMPLE_QUESTIONS = [
 ];
 
 // Minimal safe renderer: **bold**, [text](/relative-link). Nothing else is interpreted.
+// Only same-site links are allowed: "/path", or a full URL on this site's own origin (converted to "/path").
+function safeHref(url) {
+  let u = url.trim().replace(/ /g, "%20");
+  try {
+    const parsed = new URL(u, window.location.origin);
+    if (parsed.origin !== window.location.origin) return null;
+    u = parsed.pathname + parsed.search + parsed.hash;
+  } catch { return null; }
+  return u.startsWith("/") ? u : null;
+}
+
 function renderInline(raw, keyBase) {
   // Models sometimes backslash-escape markdown characters (e.g. "\/explorer"); undo that first.
   const text = raw.replace(/\\(?=[\/\[\]()*_])/g, "");
   const parts = [];
-  const re = /\[([^\]]+)\]\((\/[^)\s]*)\)|\*\*([^*]+)\*\*/g;
+  // [text](url) — url may contain spaces; **bold** may wrap a link, so bold content is rendered recursively.
+  const re = /\[([^\]]+)\]\(([^)]+)\)|\*\*(.+?)\*\*/g;
   let last = 0, m, i = 0;
   while ((m = re.exec(text))) {
     if (m.index > last) parts.push(text.slice(last, m.index));
-    if (m[1]) parts.push(<a key={`${keyBase}-${i++}`} href={m[2]} className="underline underline-offset-2" style={{ color: ACCENT }}>{m[1]}</a>);
-    else parts.push(<strong key={`${keyBase}-${i++}`}>{m[3]}</strong>);
+    const key = `${keyBase}-${i++}`;
+    if (m[1]) {
+      const href = safeHref(m[2]);
+      parts.push(href
+        ? <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: ACCENT }}>{m[1]}</a>
+        : m[1]);
+    } else parts.push(<strong key={key}>{renderInline(m[3], key)}</strong>);
     last = re.lastIndex;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -53,14 +82,22 @@ function Message({ role, content, pending }) {
 
 export default function Interview() {
   const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() => (Array.isArray(savedChat?.messages) ? savedChat.messages : []));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const endRef = useRef(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState("");
-  const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
+  const [name, setName] = useState(savedChat?.name || "");
+  const [email, setEmail] = useState(savedChat?.email || "");
+  const [company, setCompany] = useState(savedChat?.company || "");
+  const [sessionId, setSessionId] = useState(() => savedChat?.sessionId || crypto.randomUUID());
+
+  useEffect(() => {
+    try {
+      const saved = messages.filter((m) => m.content);
+      if (!saved.length) sessionStorage.removeItem(STORE_KEY);
+      else sessionStorage.setItem(STORE_KEY, JSON.stringify({ messages: saved, sessionId, name, email, company }));
+    } catch { /* storage unavailable — chat just won't persist */ }
+  }, [messages, sessionId, name, email, company]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
