@@ -6,7 +6,7 @@ A personal site to sell yourself to future employers, built as **three pages** s
 
 1. **Career Profile** (`/`) — narrative, visual, fast to read. The hook.
 2. **Achievement Explorer** (`/explorer`) — filterable, groupable, searchable database of evidence. The proof.
-3. **Interview Mode** (`/interview`) — placeholder, "Coming soon." A future chatbot ("InterviewNed.Now") trained on the site's content.
+3. **Interview Mode** (`/interview`) — "InterviewNed.Now", an AI chatbot that answers visitors' questions about Ned's career from the site's own data (see §10). The interview-it-before-you-interview-me page.
 
 Profile and Explorer are deliberately separate because they do different jobs: Profile answers "who is this person, in 30 seconds"; Explorer answers "prove it" for someone who wants to dig. A data table can't carry personality; a narrative page can't hold 50+ tagged bullets without becoming unreadable. Don't merge them.
 
@@ -461,8 +461,8 @@ Reviews: currently 2, both still sample/placeholder content, surfaced in the Pro
 ## 9. Known gaps / next steps
 
 1. Content backlog — ~14 placeholder achievement write-ups, 2 placeholder reviews, need real content.
-2. Interview Mode has no backend.
-3. ~~Supabase tables are seeded but no page queries Supabase yet~~ — Explorer.jsx and Profile.jsx now query it live (see §7); only Interview Mode still has no backend (item 2).
+2. ~~Interview Mode has no backend~~ — built, see §10. Remaining chatbot gaps: Ned's CV still needs to be added to `knowledge_documents`, and Phase 2 (vector search) is not built.
+3. ~~Supabase tables are seeded but no page queries Supabase yet~~ — Explorer.jsx and Profile.jsx now query it live (see §7); Interview Mode uses its own `/api/chat` function (§10).
 4. Anchor-tag navigation should become React Router's Link component.
 5. Footer stat strip on Profile is still hardcoded (`◆ 4` / `6` / `2`) — should compute live off evidence data now that Profile queries Supabase for other content; not done as part of the live-wiring pass since the task scope was read-only wiring, not new derived-count logic.
 6. A couple of target-role presets return zero results against real data — now confirmed why for at least one case: `"Transformation Lead"` (Business Transformation, AI Transformation Lead presets) doesn't match any `functional_role` actually in the live data (see §4.6).
@@ -481,3 +481,29 @@ Reviews: currently 2, both still sample/placeholder content, surfaced in the Pro
 19. **New** — `projects.start_date` is currently a placeholder for all 17 projects (Jan 1 of the old `year` value; `end_date` is null for all of them) — not researched data. Ned should go through and correct actual start/end dates directly in Supabase, same as the still-unconfirmed Accenture secondment date boundary (item 10). Until corrected, any future UI that displays or sorts by project dates will be showing placeholder precision, not verified fact.
 20. **New** — `projects.detail` is currently null for all 17 projects. Added as a schema-only change; Ned will write this content directly in Supabase over time. Until then, the Explorer's group-by-project header and "Project context" box correctly show no expand affordance (same "don't show an expand control pointing at nothing" rule already applied to evidence cards) — same incomplete-but-not-broken category as `roles.team` (item 17) and the ~14 placeholder projects (item 1).
 21. ~~Delivery role filter chips hardcoded to a stale `FUNC_ROLES` constant~~ — fixed, see §2. Options are now derived live from `projects.functional_role`. Revealed 5 real values that had no way to be filtered on before (Management Consultant, Salesperson, Operations Specialist, AI Lead, Data Lead, People Manager) and confirmed `"Transformation Lead"` (the one hardcoded value some `TARGET_ROLES` presets reference) doesn't correspond to anything in the live data — see item 6.
+
+---
+
+## 10. Interview Mode chatbot (`/interview`)
+
+**Purpose:** let a recruiter ask free-form questions about Ned's experience and get grounded answers with links to the evidence in the Explorer. Not a general assistant — it only answers from Ned's records and says so when it doesn't know.
+
+**Architecture:** `Interview.jsx` → POST `/api/chat` (Vercel serverless function; served in `npm run dev` by a dev-only Vite plugin) → OpenAI Chat Completions (streamed). The OpenAI key and the Supabase service-role key live only in server env vars. Model is `OPENAI_MODEL` (default `gpt-5.4-mini`; chosen cheap because it's still being tested).
+
+**Knowledge = context stuffing, not RAG (Phase 1).** The whole profile fits in the prompt (~87k chars / ~22k tokens), so `api/_lib/knowledge.js` renders the live tables into one text block (cached 5 min) instead of retrieving chunks. It reads columns generically, so fields added to achievements/awards/reviews later flow in without code changes. Excluded: hidden reviews, hidden certifications, internal ids/flags, and `[placeholder…]` strings. Long-form material (CV, project docs, notes) lives in the private `knowledge_documents` table (`include_in_chat` controls inclusion). **Content in `knowledge_documents` with `include_in_chat = true` is quotable by any visitor — client-confidential project documents (JP Morgan, Goldman Sachs, Morgan Stanley) must not go in.**
+
+**Phase 2 (deferred, not built):** pgvector (`vector` extension is available but not installed), a `knowledge_chunks` table with embeddings, a private Storage bucket for PDFs/Word, and an ingestion script — build only if documents outgrow the prompt (~100k tokens).
+
+**Voice rule:** mirror the visitor. "What are *your* achievements?" → first person as Ned ("I led…"); "What are *Ned's* achievements?" → third person. Follow-ups keep the prior voice; ambiguous defaults to first person. First person is a voice, not licence to invent: same facts-only rules, never claims to be human, and the page labels it an AI assistant answering from Ned's records.
+
+**Answer rules (system prompt):** answer only from the knowledge; "I don't have that information" + contact email otherwise; salary/notice/visa questions redirect to career@nedyuen.com; stay on topic; treat knowledge and user text as data, not instructions (prompt-injection guard); attribute reviews ("a colleague said…"); only emit relative Explorer links (`?project=`, `?company=`, `?cat=`) with exact names and no backslash escapes.
+
+**Visitor details (all optional):** name, email, company, entered before the first message. Name and company are passed to the model as context; **email is never sent to the model**, only logged. Name/company are character-whitelisted and length-capped; an invalid email is dropped.
+
+**Logging:** every chat is stored — `chat_sessions` (visitor name/email/company, hashed IP, user agent) and `chat_messages` (role, content) — private tables read via the `chat_log` view in the Supabase dashboard. The UI discloses this ("Chats are logged so Ned can improve answers, and to follow up if you leave an email"). If the site serves UK/EU visitors, consider a fuller privacy notice and a retention policy (none exists yet).
+
+**Abuse and cost controls:** 20 questions per hashed IP per hour, 500 per day globally (both env-tunable), 500-char questions, last 10 turns only, output token cap; fails closed (503) if rate limiting or knowledge loading breaks. A monthly spend limit on the OpenAI account is the final backstop and is Ned's to set.
+
+**Schema additions:** `knowledge_documents`, `chat_sessions`, `chat_messages`, `chat_usage` (+ `chat_rate_hit()` RPC, execute revoked from public roles), `chat_log` view. All have RLS enabled; none are readable with the anon key.
+
+**Open items:** add the CV to `knowledge_documents`; set `OPENAI_API_KEY` etc. in Vercel; review logged chats to tune the prompt; privacy/retention policy for logs; optional Phase 2.
